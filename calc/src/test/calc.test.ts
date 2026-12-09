@@ -1178,6 +1178,12 @@ describe('calc', () => {
           '0 Atk Insect Plate Technician Scizor Bug Bite vs. 0 HP / 0 Def Chansey: 745-877 (116.2 - 136.8%) -- guaranteed OHKO'
         );
       });
+      test('Type precedence order breaks on Normal/Fighting/Ghost->Ghost and Ice->Fire', () => {
+        const result = calculate(Pokemon('Froslass'), Pokemon('Spiritomb'), Move('Astonish'));
+        expect(result.range()).toEqual([24, 30]);
+        const result2 = calculate(Pokemon('Froslass'), Pokemon('Charizard'), Move('Icy Wind'));
+        expect(result2.range()).toEqual([57, 67]);
+      });
     });
   });
 
@@ -1972,6 +1978,17 @@ describe('calc', () => {
           expect(snowResult.range()[0]).toEqual(noSnowResult.range()[0]);
           expect(snowResult.range()[1]).toEqual(noSnowResult.range()[1]);
         });
+      });
+
+      test('items absent from the format should not crash the calc', () => {
+        const attacker = Pokemon('Kingambit', {nature: 'Adamant'});
+        const holder = Pokemon('Incineroar', {nature: 'Impish', item: 'Black Sludge'});
+        const result = calculate(attacker, holder, Move('Iron Head'));
+        expect(result.range()[1]).toBeGreaterThan(0);
+
+        const vsHolder = calculate(attacker, holder, Move('Knock Off'));
+        const vsItemless = calculate(attacker, Pokemon('Incineroar', {nature: 'Impish'}), Move('Knock Off'));
+        expect(vsHolder.range()[1]).toBeGreaterThan(vsItemless.range()[1]);
       });
     });
   });

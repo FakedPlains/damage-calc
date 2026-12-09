@@ -120,34 +120,41 @@ export function calculateDPP(
 
   const isGhostRevealed = attacker.hasAbility('Scrappy') || field.defenderSide.isForesight;
 
-  const typeEffectivenessPrecedenceRules = [
-    'Normal',
-    'Fire',
-    'Water',
-    'Electric',
-    'Grass',
-    'Ice',
-    'Fighting',
-    'Poison',
-    'Ground',
-    'Flying',
-    'Psychic',
-    'Bug',
-    'Rock',
-    'Ghost',
-    'Dragon',
-    'Dark',
-    'Steel',
-  ];
+  function getTypePrecedence(type: string) {
+    if (
+      // these four move types generally follow the below order
+      // but shift one defending type to the very end
+      (move.hasType('Ice') && type === 'Fire') ||
+      (move.hasType('Normal', 'Fighting', 'Ghost') && type === 'Ghost')
+    ) {
+      return 17;
+    }
+    return [
+      'Normal',
+      'Fire',
+      'Water',
+      'Electric',
+      'Grass',
+      'Ice',
+      'Fighting',
+      'Poison',
+      'Ground',
+      'Flying',
+      'Psychic',
+      'Bug',
+      'Rock',
+      'Ghost',
+      'Dragon',
+      'Dark',
+      'Steel',
+    ].indexOf(type);
+  }
 
   let firstDefenderType = defender.types[0];
   let secondDefenderType = defender.types[1];
 
   if (secondDefenderType && firstDefenderType !== secondDefenderType) {
-    const firstTypePrecedence = typeEffectivenessPrecedenceRules.indexOf(firstDefenderType);
-    const secondTypePrecedence = typeEffectivenessPrecedenceRules.indexOf(secondDefenderType);
-
-    if (firstTypePrecedence > secondTypePrecedence) {
+    if (getTypePrecedence(firstDefenderType) > getTypePrecedence(secondDefenderType)) {
       [firstDefenderType, secondDefenderType] = [secondDefenderType, firstDefenderType];
     }
   }
@@ -300,7 +307,7 @@ export function calculateDPP(
     const origDefBoost = desc.defenseBoost;
     const origAtkBoost = desc.attackBoost;
     let numAttacks = 1;
-    if (move.dropsStats && move.timesUsed! > 1) {
+    if (move.timesUsed! > 1) {
       desc.moveTurns = `over ${move.timesUsed} turns`;
       numAttacks = move.timesUsed!;
     } else {
