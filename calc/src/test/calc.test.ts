@@ -43,7 +43,7 @@ describe('calc', () => {
     });
 
     tests('Comet Punch', ({gen, calculate, Pokemon, Move}) => {
-      expect(calculate(Pokemon('Snorlax'), Pokemon('Vulpix'), Move('Comet Punch'))).toMatch(gen, {
+      expect(calculate(Pokemon('Snorlax'), Pokemon('Vulpix'), Move('Comet Punch'))).toMatchResult(gen, {
         1: {range: [108, 129], desc: 'Snorlax Comet Punch (3 hits) vs. Vulpix', result: '(38.7 - 46.2%) -- guaranteed 3HKO'},
         3: {range: [132, 156], desc: '0 Atk Snorlax Comet Punch (3 hits) vs. 0 HP / 0 Def Vulpix', result: '(60.8 - 71.8%) -- guaranteed 2HKO'},
         4: {range: [129, 156], result: '(59.4 - 71.8%) -- guaranteed 2HKO'},
@@ -149,24 +149,24 @@ describe('calc', () => {
     });
 
     inGens([3, 9], ({gen, calculate, Pokemon, Move, Field}) => {
-      test(`Weather Ball should change type depending on the weather (gen ${gen})`, () => {
+      test(`Weather Ball and Forecast Castform should change type depending on the weather (gen ${gen})`, () => {
         const weathers = [
           {
-            weather: 'Sun', type: 'Fire', damage: {
+            forme: 'Castform-Sunny', weather: 'Sun', type: 'Fire', damage: {
               adv: {range: [346, 408], desc: '(149.7 - 176.6%) -- guaranteed OHKO'},
               dpp: {range: [342, 404], desc: '(148 - 174.8%) -- guaranteed OHKO'},
               modern: {range: [344, 408], desc: '(148.9 - 176.6%) -- guaranteed OHKO'},
             },
           },
           {
-            weather: 'Rain', type: 'Water', damage: {
+            forme: 'Castform-Rainy', weather: 'Rain', type: 'Water', damage: {
               adv: {range: [86, 102], desc: '(37.2 - 44.1%) -- guaranteed 3HKO'},
               dpp: {range: [85, 101], desc: '(36.7 - 43.7%) -- guaranteed 3HKO'},
               modern: {range: [86, 102], desc: '(37.2 - 44.1%) -- guaranteed 3HKO'},
             },
           },
           {
-            weather: 'Sand', type: 'Rock', damage: {
+            forme: 'Castform', weather: 'Sand', type: 'Rock', damage: {
               adv: {
                 range: [96, 114],
                 desc: '(41.5 - 49.3%) -- 82.4% chance to 2HKO after sandstorm damage',
@@ -182,7 +182,7 @@ describe('calc', () => {
             },
           },
           {
-            weather: 'Hail', type: 'Ice', damage: {
+            forme: 'Castform-Snowy', weather: 'Hail', type: 'Ice', damage: {
               adv: {
                 range: [234, 276],
                 desc: '(101.2 - 119.4%) -- guaranteed OHKO',
@@ -199,7 +199,7 @@ describe('calc', () => {
           },
         ];
 
-        for (const {weather, type, damage} of weathers) {
+        for (const {forme, weather, type, damage} of weathers) {
           const dmg = gen === 3 ? damage.adv : gen === 4 ? damage.dpp : damage.modern;
           const [atk, def] = gen === 3 && type === 'Rock' ? ['Atk', 'Def'] : ['SpA', 'SpD'];
 
@@ -210,8 +210,9 @@ describe('calc', () => {
             Field({weather: weather as Weather})
           );
           expect(result.range()).toEqual(dmg.range);
+          expect(result.attacker.name).toBe(forme); // check Forecast
           expect(result.desc()).toBe(
-            `0 ${atk} Castform Weather Ball (100 BP ${type}) vs. 0 HP / 0 ${def} Bulbasaur in ${weather}: ${dmg.range[0]}-${dmg.range[1]} ${dmg.desc}`
+            `0 ${atk} ${forme} Weather Ball (100 BP ${type}) vs. 0 HP / 0 ${def} Bulbasaur in ${weather}: ${dmg.range[0]}-${dmg.range[1]} ${dmg.desc}`
           );
         }
       });
@@ -549,6 +550,16 @@ describe('calc', () => {
           );
         }
       });
+      test(`type overrides show in output (gen ${gen}`, () => {
+        // NOTE this can't be tested on a dual type pokemon because overrides doesn't merge properly with them
+        const result = calculate(
+          Pokemon('Abra', {overrides: {types: ['Ghost', 'Poison']}}),
+          Pokemon('Pikachu', {overrides: {types: ['Psychic']}}),
+          Move('Psychic')
+        );
+        expect(result.desc()).toMatch('Ghost/Poison-type Abra');
+        expect(result.desc()).toMatch('Psychic-type Pikachu');
+      });
     });
     inGens([8, 9], ({gen, calculate, Pokemon, Move}) => {
       test('Knock Off vs. Zacian Crowned', () => {
@@ -814,6 +825,48 @@ describe('calc', () => {
         expect(result.desc()).toBe(
           '0 Atk Rampardos Stone Edge vs. 0 HP / 0 Def Blastoise: 168-198 (56.1 - 66.2%) -- guaranteed 2HKO after Rain Dish recovery'
         );
+      });
+    });
+    inGen(7, ({gen, calculate, Pokemon, Move}) => {
+      test(`Ability-ignoring moves also suppress the attacker's breakable ability (gen ${gen})`, () => {
+        const defender = Pokemon('Quagsire', {ability: 'Water Absorb', boosts: {spd: 4}});
+        const baseline = calculate(
+          Pokemon('Clefable', {ability: 'Magic Guard', boosts: {spa: 4}}),
+          defender,
+          Move('Moongeist Beam')
+        );
+        const unaware = calculate(
+          Pokemon('Clefable', {ability: 'Unaware', boosts: {spa: 4}}),
+          defender,
+          Move('Moongeist Beam')
+        );
+        expect(unaware.range()).toEqual(baseline.range());
+        expect(unaware.desc()).not.toContain('Unaware');
+      });
+
+      test(`Ability-ignoring moves do not suppress unbreakable attacker abilities (gen ${gen})`, () => {
+        const attacker = (ability: string) => Pokemon('Necrozma-Dusk-Mane', {ability});
+        const defender = Pokemon('Blissey');
+        const move = Move('Sunsteel Strike');
+        const hugePower = calculate(attacker('Huge Power'), defender, move).range();
+        const neutral = calculate(attacker('Magic Guard'), defender, move).range();
+        expect(hugePower[0]).toBeGreaterThan(neutral[0]);
+      });
+    });
+    inGens([8, 9], ({gen, calculate, Pokemon, Move}) => {
+      test(`Ability-ignoring moves do not suppress the attacker's own ability (gen ${gen})`, () => {
+        const defender = Pokemon('Quagsire', {ability: 'Water Absorb', boosts: {spd: 4}});
+        const baseline = calculate(
+          Pokemon('Clefable', {ability: 'Magic Guard', boosts: {spa: 4}}),
+          defender,
+          Move('Moongeist Beam')
+        );
+        const unaware = calculate(
+          Pokemon('Clefable', {ability: 'Unaware', boosts: {spa: 4}}),
+          defender,
+          Move('Moongeist Beam')
+        );
+        expect(unaware.range()[0]).toBeGreaterThan(baseline.range()[1]);
       });
     });
     inGens([8, 9], ({gen, calculate, Pokemon, Move, Field}) => {
