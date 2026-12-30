@@ -3,6 +3,15 @@ import type {Generation} from './data/interface';
 import type {Field} from './field';
 import type {Move} from './move';
 import type {Pokemon} from './pokemon';
+import {
+  getCombinedRolls,
+  getEndOfTurnSummary,
+  getHazardSummary,
+  getRecoilSummary,
+  getRecoverySummary,
+  getResultTypeEffectiveness,
+  hasResultStab,
+} from './summary';
 
 export type Damage = number | number[] | [number, number] | number[][];
 
@@ -78,6 +87,34 @@ export class Result {
       this.damage,
       err
     );
+  }
+
+  combinedRolls(maxRolls = 16) {
+    return getCombinedRolls(this.damage, maxRolls);
+  }
+
+  typeEffectiveness() {
+    return getResultTypeEffectiveness(this);
+  }
+
+  hasStab() {
+    return hasResultStab(this);
+  }
+
+  hazards() {
+    return getHazardSummary(this);
+  }
+
+  endOfTurn() {
+    return getEndOfTurnSummary(this);
+  }
+
+  recoverySummary() {
+    return getRecoverySummary(this);
+  }
+
+  recoilSummary() {
+    return getRecoilSummary(this);
   }
 }
 

@@ -142,6 +142,12 @@ export function calcStat(
 
 export {Field, Side} from './field';
 export {Result} from './result';
+export {
+  type EndOfTurnSummary,
+  type HazardSummary,
+  type RecoilSummary,
+  type RecoverySummary,
+} from './summary';
 export {type GenerationNum, type StatsTable, type StatID} from './data/interface';
 export {Generations} from './data/index';
 export {toID} from './util';
